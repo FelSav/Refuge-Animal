@@ -11,13 +11,15 @@ using System.Diagnostics;
 public class PageChienController : ControllerBase
 {
     private readonly Context _context;
+    private readonly IWebHostEnvironment _env;
 
-    public PageChienController(Context context)
+    public PageChienController(Context context, IWebHostEnvironment env)
     {
         _context = context;
+        _env = env;
     }
 
-    // GET: api/chiens
+    // GET: api/chiens : Obtenir tout les chiens
     [HttpGet]
     public async Task<ActionResult<List<ResumeChiens>>> GetChiens()
     {
@@ -33,14 +35,14 @@ public class PageChienController : ControllerBase
             Console.WriteLine($">>>Chiens : " + chien.nom + " " + chien.chien_id + " " + chien.proprietaire_id);
             var chienEnCours = new ResumeChiens
             {
-                //chien_id = chien.chien_id,
+                chien_id = chien.chien_id,
                 //proprietaire_id = chien.proprietaire_id,
                 nom = chien.nom,
                 sexe = chien.sexe,
                 date_naissance = chien.date_naissance,
                 poids_kg = chien.poids_kg,
                 sterilise = chien.sterilise,
-                photo_path = chien.photo_path,
+                photo_path = !string.IsNullOrWhiteSpace(chien.photo_path) ? $"{Request.Scheme}://{Request.Host}{chien.photo_path}" : null, // renvoyer une image si il y'en a une 
                 commentaire = chien.commentaire,
                 actif = chien.actif,
                 raison_inactivite = chien.raison_inactivite,
@@ -51,14 +53,14 @@ public class PageChienController : ControllerBase
             // Ajouter La couleur du chien
             var couleur = await _context.Couleur
                 .Where(co => co.couleur_id == chien.couleur_id)
-                .Select(co=>co.nom)
+                .Select(co => co.nom)
                 .ToListAsync();
             chienEnCours.couleur = couleur.FirstOrDefault();
 
             // ajouter la race du chien
             var race = await _context.Races
                 .Where(ra => ra.race_id == chien.race_id)
-                .Select(ra=>ra.nom)
+                .Select(ra => ra.nom)
                 .ToListAsync();
             chienEnCours.race = race.FirstOrDefault();
 
@@ -69,15 +71,15 @@ public class PageChienController : ControllerBase
             // ajouter l'age du chien a la liste des chiens
             chienEnCours.age = age;
 
-
             // recuperer les licences lieé au chien
             var listLicenceId = await _context.LicenceChiens
                 .Where(lc => lc.chien_id == chien.chien_id)
                 .Select(lc => lc.licence_id)
                 .ToListAsync();
 
-            foreach(var Id in listLicenceId){
-                Console.WriteLine(">>> liste id licence : "+ Id);
+            foreach (var Id in listLicenceId)
+            {
+                Console.WriteLine(">>> liste id licence : " + Id);
             }
             // Vu qu'on a une liste d'id de licence on va recupere la licence de l'annee en cours car elle correpond a la licence en cours
 
@@ -150,26 +152,23 @@ public class PageChienController : ControllerBase
                     });
                 }
 
-
             }
 
             Resumechiens.Add(chienEnCours);
         }
-
-
 
         return Ok(Resumechiens);
     }
 
     // POST: api/chiens/[{categorie:"",valeur=""}]
     // Post: api/chiens/nom nom_proprietaire race couleur municipalité sexe date_naissance poids_kg sterilise actif date_inactivite created_at updated_at                                                            
-    [HttpPost]
-    public async Task<ActionResult<ResumeChiens>> RecevoirDonnees() 
+    [HttpPost("rechercher")]
+    public async Task<ActionResult<ResumeChiens>> RecevoirDonnees()
     {
         // Creer un résumé pour y strocker les données recuperer et traiter
         var resumeChien = new ResumeChiens();
         // Ensuite avec les données récupere faire une recherche
-        
+
         string? nom = Request.Form["nom"].ToString();
         string? nom_proprietaire = Request.Form["nom_proprietaire"].ToString();
         string? race = Request.Form["race"].ToString();
@@ -180,58 +179,42 @@ public class PageChienController : ControllerBase
         string? poids_kg = Request.Form["poid_kg"].ToString();
         string? sterilise = Request.Form["sterilise"].ToString();
         string? actif = Request.Form["actif"].ToString();
-        string? date_inactivite= Request.Form["date_inactivite"].ToString();
+        string? date_inactivite = Request.Form["date_inactivite"].ToString();
         string? created_at = Request.Form["created_at"].ToString();
         string? updated_at = Request.Form["updated_at"].ToString();
 
-
         // Message comme quoi il n'y a renvoy si rien n'est selectionner
-        
-        if(nom == null && race == null && couleur == null && municipalite == null &&  sexe == null && date_naissance == null && poids_kg == null && sterilise == null && actif == null && date_inactivite == null && created_at == null && updated_at == null)
+
+        if (nom == null && race == null && couleur == null && municipalite == null && sexe == null && date_naissance == null && poids_kg == null && sterilise == null && actif == null && date_inactivite == null && created_at == null && updated_at == null)
         {
             return Ok("Erreur Chien : Aucun catégorie sélectionée.");
         }
-        else{
+        else
+        {
             Console.WriteLine(">>>>>>>>>>>>>>>>>> UN TRUC RECU");
         }
 
-        // Constuire une requete  
-        //var  requete = _c_context;
-        
-       /* if (date_naissance != null)
-        {
-            DateTime dDateNaissance = DateTime.Parse(date_naissance);
-            var requetetest = await _c_context.Chiens.Select(c=>c.date_naissance == dDateNaissance).ToListAsync();
-            //requete = await _c_context.Chiens.Select(c=>c.date_naissance).ToListAsync();
-
-            // Je dois creer une boucle dans laquel je vais regarder chaque date de naissance dans laquel je vais devoir
-            // Pas besoin. C'etait une erreur de type avec la variable requete
-        }
-
-        /*var listLicenceId = await _lcc_context.LicenceChiens
-                .Where(lc => lc.chien_id == chien.chien_id)
-                .Select(lc => lc.licence_id)
-                .ToListAsync();*/
-
         //version test constructeur de requete avec l'orm (pt)
         IQueryable<Chien> requete = _context.Chiens.AsNoTracking();
-        if(!string.IsNullOrWhiteSpace(nom))
+        if (!string.IsNullOrWhiteSpace(nom))
             //requete = requete.Where(c=>c.nom.Contains(nom));
             requete = requete.Where(c => EF.Functions.ILike(c.nom, $"%{nom}%"));
         /*if(!string.IsNullOrWhiteSpace(nom_proprietaire))
         requete = requete.Where(c=>
         c.chien.Any())*/
-        if(int.TryParse(race, out var raceId))
+        if (int.TryParse(race, out var raceId))
             requete = requete.Where(c => c.race_id == raceId);
-        if(int.TryParse(couleur, out var couleurId))
-            requete = requete.Where(c=>c.couleur_id == couleurId);
+        if (int.TryParse(couleur, out var couleurId))
+            requete = requete.Where(c => c.couleur_id == couleurId);
         // La requete dois sauter de la table chien a licencechien puis licence puis regarder la colone municipalite id
-        if(int.TryParse(municipalite, out var municipaliteId)){
+        if (int.TryParse(municipalite, out var municipaliteId))
+        {
             requete = requete.Where(c =>
             c.LicenceChiens.Any(lc =>
             lc.Licence.municipalite_id == municipaliteId));
         }
-        if(DateTime.TryParse(date_naissance, out var naissance)){
+        if (DateTime.TryParse(date_naissance, out var naissance))
+        {
             var debut = naissance.Date;
             var fin = debut.AddDays(1);
 
@@ -240,16 +223,18 @@ public class PageChienController : ControllerBase
                 c.date_naissance < fin);
         }
 
-        if(double.TryParse(poids_kg,out var poids)){
+        if (double.TryParse(poids_kg, out var poids))
+        {
             requete = requete.Where(c => c.poids_kg == poids);
         }
-        if(!string.IsNullOrWhiteSpace(sexe))
-            requete = requete.Where(c=>c.sexe == sexe);
-        if(bool.TryParse(actif, out var estactif))
-            requete = requete.Where(c=>c.actif == estactif);
-        if(bool.TryParse(sterilise, out var estSterilise))
-            requete = requete.Where(c=>c.sterilise == estSterilise);
-        if(DateTime.TryParse(date_inactivite, out var inactivite)){
+        if (!string.IsNullOrWhiteSpace(sexe))
+            requete = requete.Where(c => c.sexe == sexe);
+        if (bool.TryParse(actif, out var estactif))
+            requete = requete.Where(c => c.actif == estactif);
+        if (bool.TryParse(sterilise, out var estSterilise))
+            requete = requete.Where(c => c.sterilise == estSterilise);
+        if (DateTime.TryParse(date_inactivite, out var inactivite))
+        {
             var debut = inactivite.Date;
             var fin = debut.AddDays(1);
 
@@ -258,34 +243,247 @@ public class PageChienController : ControllerBase
                 c.date_inactivite.Value >= debut &&
                 c.date_inactivite.Value < fin);
         }
-        if(DateTime.TryParse(created_at, out var date_creation)){
+        if (DateTime.TryParse(created_at, out var date_creation))
+        {
             var debut = date_creation.Date;
             var fin = debut.AddDays(1);
 
-            requete = requete.Where(c=>
-                c.created_at >= debut && 
+            requete = requete.Where(c =>
+                c.created_at >= debut &&
                 c.created_at < fin);
         }
-        
+
         var resultats = await requete.ToListAsync();
         //resumeChien = resultats;
         // resutalt == list de chien
-        Console.WriteLine("La requete envoyé a la bd : "+ requete.ToQueryString());
+        Console.WriteLine("La requete envoyé a la bd : " + requete.ToQueryString());
         //Console.WriteLine("Le resultat recu de la bd : "+ );
-        if(resultats == null)
+        if (resultats == null)
         {
             Console.WriteLine(">>>>>< Resultat est null");
-        }else{
+        }
+        else
+        {
             Console.WriteLine("<<<<   Resultat n'est pas null   >>>>");
-            foreach(var valeur in resultats)
+            foreach (var valeur in resultats)
             {
                 Console.WriteLine(valeur);
+            }
+        }
+
+        foreach (var chien in resultats)
+        {
+            if (!string.IsNullOrWhiteSpace(chien.photo_path))
+            {
+                chien.photo_path =
+                    $"{Request.Scheme}://{Request.Host}{chien.photo_path}";
             }
         }
         return Ok(resultats);
     }
 
-   
+    [HttpPut("{id}")]
+    public async Task<IActionResult> ModifierChien(int id, [FromForm] ModifierChien chienModifier)
+    {
+        // Vérifier si le chien existe
+        var chien = await _context.Chiens.FirstOrDefaultAsync(c => c.chien_id == id);
+
+        if (chien == null)
+        {
+            return NotFound("Aucun chien trouvé avec cet identifiant.");
+        }
+
+        // Modifier les informations
+        chien.nom = chienModifier.nom;
+        chien.race_id = chienModifier.race_id;
+        chien.couleur_id = chienModifier.couleur_id;
+        chien.sexe = chienModifier.sexe;
+        chien.date_naissance = chienModifier.date_naissance;
+        chien.poids_kg = chienModifier.poids_kg;
+        chien.sterilise = chienModifier.sterilise;
+        chien.commentaire = chienModifier.commentaire;
+        chien.proprietaire_id = chienModifier.proprietaire_id;
+        chien.actif = chienModifier.actif;
+        chien.date_inactivite = chienModifier.date_inactivite;
+        chien.raison_inactivite = chienModifier.raison_inactivite;
+
+        // Modification de la photo uniquement si un fichier est envoyé
+        if (chienModifier.photo != null && chienModifier.photo.Length > 0)
+        {
+            string? anciennePhoto = chien.photo_path;
+            string? nouvellePhoto = null;
+
+            try
+            {
+                nouvellePhoto = await EnregistrerPhoto(chienModifier.photo);
+
+                chien.photo_path = nouvellePhoto;
+
+                await _context.SaveChangesAsync();
+
+                // Supprimer l'ancienne photo après la sauvegarde réussie
+                SupprimerPhoto(anciennePhoto);
+            }
+            catch (ArgumentException ex)
+            {
+                // Nettoyer la nouvelle photo si elle a déjà été enregistrée
+                if (nouvellePhoto != null)
+                    SupprimerPhoto(nouvellePhoto);
+
+                return BadRequest(ex.Message);
+            }
+            catch
+            {
+                if (nouvellePhoto != null)
+                    SupprimerPhoto(nouvellePhoto);
+
+                throw;
+            }
+        }
+        else
+        {
+            await _context.SaveChangesAsync();
+        }
+
+        return Ok("Chien modifié avec succès.");
+    }
+
+    [HttpPost("creer")]
+    [RequestSizeLimit(6_000_000)]
+    public async Task<IActionResult> CreerChien([FromForm] CreationChien nouveauChien)
+    {
+
+        string? cheminPhoto = null;
+
+        if (nouveauChien.photo != null &&
+            nouveauChien.photo.Length > 0)
+        {
+            try
+            {
+                cheminPhoto = await EnregistrerPhoto(nouveauChien.photo);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+        // Créer un nouvel objet Chien
+        var chien = new Chien
+        {
+            proprietaire_id = nouveauChien.proprietaire_id,
+            nom = nouveauChien.nom,
+            race_id = nouveauChien.race_id,
+            couleur_id = nouveauChien.couleur_id,
+            sexe = nouveauChien.sexe,
+            date_naissance = nouveauChien.date_naissance,
+            poids_kg = nouveauChien.poids_kg,
+            sterilise = nouveauChien.sterilise,
+            photo_path = cheminPhoto,
+            commentaire = nouveauChien.commentaire,
+            actif = nouveauChien.actif,
+            raison_inactivite = nouveauChien.raison_inactivite,
+            date_inactivite = nouveauChien.date_inactivite,
+
+            created_at = DateTime.SpecifyKind(
+                DateTime.Now, DateTimeKind.Unspecified),
+
+            updated_at = DateTime.SpecifyKind(
+                DateTime.Now, DateTimeKind.Unspecified)
+        };
+
+        // Ajouter le chien dans le contexte
+        _context.Chiens.Add(chien);
+
+        // Enregistrer dans PostgreSQL
+        await _context.SaveChangesAsync();
+
+        return Created(
+            $"/api/chiens/{chien.chien_id}",
+            new
+            {
+                message = "Le chien a été créé avec succès.",
+                chien_id = chien.chien_id,
+                photo_path = chien.photo_path
+            });
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> SupprimerChien(int id)
+    {
+        var chien = await _context.Chiens
+            .FirstOrDefaultAsync(c => c.chien_id == id);
+
+        if (chien == null)
+            return NotFound("Aucun chien trouvé avec cet identifiant.");
+
+        // Conserver le chemin de la photo
+        var photoPath = chien.photo_path;
+
+        // Supprimer le chien de PostgreSQL
+        _context.Chiens.Remove(chien);
+
+        await _context.SaveChangesAsync();
+
+        // Supprimer la photo du disque après la suppression réussie
+        SupprimerPhoto(photoPath);
+
+        return Ok("Le chien et sa photo ont été supprimés avec succès.");
+    }
+
+    // fonction supplémentaire pour 
+
+    private async Task<string> EnregistrerPhoto(IFormFile photo)
+    {
+        var extensionsAutorisees = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+
+        if (photo.Length > 5_000_000)
+            throw new ArgumentException("La photo ne doit pas dépasser 5 Mo.");
+
+        var extension = Path.GetExtension(photo.FileName).ToLowerInvariant();
+
+        if (!extensionsAutorisees.Contains(extension))
+            throw new ArgumentException("Format de photo non autorisé.");
+
+        var nomFichier = $"{Guid.NewGuid()}{extension}";
+
+        var dossier = Path.Combine(
+            _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"),
+            "images",
+            "chiens"
+        );
+
+        Directory.CreateDirectory(dossier);
+
+        var cheminComplet = Path.Combine(dossier, nomFichier);
+
+        using (var stream = new FileStream(cheminComplet, FileMode.Create))
+        {
+            await photo.CopyToAsync(stream);
+        }
+
+        return $"/images/chiens/{nomFichier}";
+    }
+
+    private void SupprimerPhoto(string? photoPath)
+    {
+        if (string.IsNullOrWhiteSpace(photoPath))
+            return;
+
+        // Récupérer uniquement le nom du fichier
+        var nomFichier = Path.GetFileName(photoPath);
+
+        var cheminComplet = Path.Combine(
+            _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"),
+            "images",
+            "chiens",
+            nomFichier
+        );
+
+        if (System.IO.File.Exists(cheminComplet))
+        {
+            System.IO.File.Delete(cheminComplet);
+        }
+    }
 
 }
 

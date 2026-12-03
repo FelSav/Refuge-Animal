@@ -2,7 +2,7 @@
 namespace ApiMuniChien_V1_Proprietaire.models {
   public  class ResumeChiens
   {
-      //public int  chien_id { get; set; }
+      public int  chien_id { get; set; }
       //public int  proprietaire_id  { get; set; }
       public string nom  { get; set; }
       public string race { get; set; }

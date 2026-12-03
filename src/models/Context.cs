@@ -69,7 +69,6 @@ namespace ApiMuniChien_V1_Proprietaire.models
                 .ToTable("rue")
                 .HasKey(r => r.rue_id);
 
-
             // =====================================
             // RELATIONS DE LA TABLE CHIEN
             // =====================================
@@ -89,6 +88,23 @@ namespace ApiMuniChien_V1_Proprietaire.models
                 .WithMany()
                 .HasForeignKey(c => c.couleur_id);
 
+            // Dates sans heure
+            modelBuilder.Entity<Chien>()
+                .Property(c => c.date_naissance)
+                .HasColumnType("date");
+
+            modelBuilder.Entity<Chien>()
+                .Property(c => c.date_inactivite)
+                .HasColumnType("date");
+
+            // Dates avec heure, mais sans fuseau horaire
+            modelBuilder.Entity<Chien>()
+                .Property(c => c.created_at)
+                .HasColumnType("timestamp without time zone");
+
+            modelBuilder.Entity<Chien>()
+                .Property(c => c.updated_at)
+                .HasColumnType("timestamp without time zone");
 
             // =====================================
             // RELATIONS DE LA TABLE LICENCE
@@ -104,7 +120,6 @@ namespace ApiMuniChien_V1_Proprietaire.models
                 .WithMany()
                 .HasForeignKey(l => l.municipalite_id);
 
-
             // =====================================
             // RELATIONS DE LA TABLE LICENCE_CHIEN
             // =====================================
@@ -119,7 +134,6 @@ namespace ApiMuniChien_V1_Proprietaire.models
                 .WithMany()
                 .HasForeignKey(lc => lc.licence_id);
 
-
             // =====================================
             // RELATIONS DE LA TABLE RUE
             // =====================================
@@ -128,7 +142,6 @@ namespace ApiMuniChien_V1_Proprietaire.models
                 .HasOne(r => r.Municipalite)
                 .WithMany()
                 .HasForeignKey(r => r.municipalite_id);
-
 
             // =====================================
             // RELATIONS DE LA TABLE PROPRIETAIRE
